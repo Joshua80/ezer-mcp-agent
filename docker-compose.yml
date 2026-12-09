@@ -1,0 +1,120 @@
+services:
+  # Default: CPU-only Ollama (runs on any existing VM at $0 extra token cost)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ezer-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Optional GPU profile for Ollama: `docker compose --profile gpu-ollama up -d`
+  ollama-gpu:
+    image: ollama/ollama:latest
+    container_name: ezer-ollama-gpu
+    profiles: ["gpu-ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Optional production GPU profile with vLLM: `docker compose --profile vllm up -d`
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: ezer-vllm
+    profiles: ["vllm"]
+    ports:
+      - "8000:8000"
+    ipc: host
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    command:
+      - --model
+      - ${VLLM_MODEL:-Qwen/Qwen3-8B}
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - ${VLLM_TOOL_PARSER:-hermes}
+      - --max-model-len
+      - "16384"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Step 2: Ezer FastMCP Server (Streamable HTTP on /mcp)
+  ezer-mcp:
+    build: .
+    container_name: ezer-mcp-server
+    command: ["python", "-m", "ezer_mcp_agent.mcp_server"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8001
+      - AUDIT_LOG_PATH=/app/data/audit.jsonl
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # Step 3 & 5: PydanticAI Agent + FastAPI Gateway
+  ezer-agent-api:
+    build: .
+    container_name: ezer-agent-api
+    command: ["uvicorn", "ezer_mcp_agent.api:app", "--host", "0.0.0.0", "--port", "8002"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://ollama:11434/v1}
+      - LLM_API_KEY=${LLM_API_KEY:-ollama}
+      - LLM_MODEL=${LLM_MODEL:-qwen3:4b}
+      - MCP_SERVER_URL=http://ezer-mcp:8001/mcp
+      - AUDIT_LOG_PATH=/app/data/audit.jsonl
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - ezer-mcp
+    restart: unless-stopped
+
+  # Step 5 (Optional): Self-hosted Open WebUI connected to local Ollama
+  # Start with: `docker compose --profile open-webui up -d`
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: ezer-open-webui
+    profiles: ["open-webui"]
+    ports:
+      - "3000:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_AUTH=true
+    volumes:
+      - open_webui_data:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  hf_cache:
+  open_webui_data:
