@@ -91,6 +91,16 @@ curl -sS -X POST http://localhost:8002/api/agent/chat \
 
 ---
 
+## Deploy to GCP Cloud Run (L4 GPU, Scale-to-Zero)
+
+Deploys `ezer-mcp-agent-dev` and `ezer-mcp-agent-demo` in `us-east4` with an NVIDIA L4 GPU (`--min-instances=0`, `--no-gpu-zonal-redundancy`), pre-baking `qwen3:4b` into the container image:
+
+```bash
+bash scripts/deploy_cloudrun.sh
+```
+
+---
+
 ## Local Development & Testing
 
 ```bash

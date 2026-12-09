@@ -1,0 +1,18 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - Dockerfile.cloudrun
+      - --build-arg
+      - LLM_MODEL=${_LLM_MODEL}
+      - -t
+      - ${_IMAGE}
+      - .
+images:
+  - ${_IMAGE}
+options:
+  machineType: E2_HIGHCPU_8
+substitutions:
+  _LLM_MODEL: qwen3:4b
+  _IMAGE: us-east4-docker.pkg.dev/$PROJECT_ID/ezer-mcp-agent/ezer-mcp-agent:latest
