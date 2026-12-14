@@ -7,8 +7,8 @@ ARG LLM_MODEL=qwen3:4b
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates zstd \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy official Ollama binary + runtime libs
-COPY --from=ollama-bin /bin/ollama /usr/local/bin/ollama
+# Copy official Ollama binary + runtime libs (keep /usr/bin/ollama so ../lib/ollama resolves to /usr/lib/ollama)
+COPY --from=ollama-bin /usr/bin/ollama /usr/bin/ollama
 COPY --from=ollama-bin /usr/lib/ollama /usr/lib/ollama
 
 WORKDIR /app
