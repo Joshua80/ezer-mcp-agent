@@ -91,12 +91,16 @@ curl -sS -X POST http://localhost:8002/api/agent/chat \
 
 ---
 
-## Deploy to GCP Cloud Run (L4 GPU, Scale-to-Zero)
+## Deploy to GCP Cloud Run (Scale-to-Zero)
 
-Deploys `ezer-mcp-agent-dev` and `ezer-mcp-agent-demo` in `us-east4` with an NVIDIA L4 GPU (`--min-instances=0`, `--no-gpu-zonal-redundancy`), pre-baking `qwen3:4b` into the container image:
+Deploys `ezer-mcp-agent-dev` and `ezer-mcp-agent-demo` in **`northamerica-northeast1` (Montreal)** on CPU (`4 vCPU / 8 GiB RAM`, `--min-instances=0`, Quebec/Law 25 residency, zero GPU quota required), pre-baking `qwen3:4b` into the container image:
 
 ```bash
 bash scripts/deploy_cloudrun.sh
+# Reuse the already-built Artifact Registry image without rebuilding:
+SKIP_BUILD=true bash scripts/deploy_cloudrun.sh
+# Optional: deploy with an NVIDIA L4 GPU in us-east4 once GPU quota is approved:
+USE_GPU=true bash scripts/deploy_cloudrun.sh
 ```
 
 ---
