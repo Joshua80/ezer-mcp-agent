@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # Local OpenAI-compatible LLM (Ollama or vLLM — zero paid third-party tokens)
     llm_base_url: str = "http://localhost:11434/v1"
     llm_api_key: str = "ollama"
-    llm_model: str = "qwen3:4b"
+    llm_model: str = "qwen2.5:3b"
 
     # FastMCP server (Streamable HTTP)
     mcp_host: str = "0.0.0.0"

@@ -28,10 +28,14 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def _live_model() -> str:
+    return os.getenv("LLM_MODEL", "qwen2.5:3b")
+
+
 def _ollama_available() -> bool:
     try:
         r = httpx.get("http://localhost:11434/api/tags", timeout=2.0)
-        return r.status_code == 200 and "qwen3:4b" in r.text
+        return r.status_code == 200 and _live_model() in r.text
     except Exception:
         return False
 
@@ -78,7 +82,7 @@ async def test_live_ollama_fastmcp_end_to_end(tmp_path: Path) -> None:
         ezer_api_base_url=f"http://127.0.0.1:{ezer_port}",
         llm_base_url="http://localhost:11434/v1",
         llm_api_key="ollama",
-        llm_model="qwen3:4b",
+        llm_model=_live_model(),
         mcp_server_url=f"http://127.0.0.1:{mcp_port}/mcp",
         audit_log_path=str(audit_file),
         agent_max_steps=6,

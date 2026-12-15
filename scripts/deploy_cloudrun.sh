@@ -3,7 +3,7 @@ set -euo pipefail
 
 PROJECT_ID="${GCP_PROJECT_ID:-$(gcloud config get-value project)}"
 USE_GPU="${USE_GPU:-false}"
-LLM_MODEL="${LLM_MODEL:-qwen3:4b}"
+LLM_MODEL="${LLM_MODEL:-qwen2.5:3b}"
 SKIP_BUILD="${SKIP_BUILD:-false}"
 
 if [ "${USE_GPU}" = "true" ]; then
@@ -54,8 +54,8 @@ deploy_env() {
       --project="${PROJECT_ID}" \
       --region="${REGION}" \
       --image="${IMAGE}" \
-      --cpu=4 \
-      --memory=8Gi \
+      --cpu=8 \
+      --memory=16Gi \
       --min-instances=0 \
       --max-instances=2 \
       --concurrency=4 \

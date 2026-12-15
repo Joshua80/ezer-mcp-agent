@@ -2,7 +2,7 @@ FROM ollama/ollama:latest AS ollama-bin
 
 FROM python:3.12-slim
 
-ARG LLM_MODEL=qwen3:4b
+ARG LLM_MODEL=qwen2.5:3b
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates zstd \
     && rm -rf /var/lib/apt/lists/*
@@ -38,6 +38,8 @@ RUN OLLAMA_HOST=127.0.0.1:11434 ollama serve >/tmp/ollama-build.log 2>&1 & \
 ENV LLM_MODEL=${LLM_MODEL}
 ENV LLM_BASE_URL=http://127.0.0.1:11434/v1
 ENV LLM_API_KEY=ollama
+ENV OLLAMA_NUM_PARALLEL=1
+ENV OLLAMA_MAX_LOADED_MODELS=1
 ENV MCP_HOST=127.0.0.1
 ENV MCP_PORT=8001
 ENV MCP_SERVER_URL=http://127.0.0.1:8001/mcp
