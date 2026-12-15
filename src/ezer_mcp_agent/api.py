@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from ezer_mcp_agent.agent import run_ezer_agent
@@ -12,6 +13,20 @@ from ezer_mcp_agent.mcp_server import READ_ONLY_TOOLS, WRITE_TOOLS
 app = FastAPI(
     title="Ezer Self-Hosted MCP Agent Gateway",
     version="0.1.0",
+)
+
+_cors_origins = [
+    origin.strip()
+    for origin in get_settings().cors_allow_origins.split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 

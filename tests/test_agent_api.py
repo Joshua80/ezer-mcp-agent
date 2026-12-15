@@ -52,3 +52,17 @@ def test_chat_forwards_jwt_to_agent(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resp.status_code == 200
     assert resp.json()["tool_calls_used"] == 1
     assert captured == {"prompt": "Show my jobs", "jwt_token": "test-jwt-123"}
+
+
+def test_cors_allows_ezer_frontend_origins() -> None:
+    client = TestClient(app)
+    resp = client.options(
+        "/api/agent/chat",
+        headers={
+            "Origin": "https://dev.app.ezerplatform.com",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Authorization,Content-Type",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-origin") == "https://dev.app.ezerplatform.com"

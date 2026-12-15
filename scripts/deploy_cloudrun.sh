@@ -28,7 +28,10 @@ fi
 deploy_env() {
   local env_name="$1"
   local api_url="$2"
+  local frontend_origin="$3"
   local service="ezer-mcp-agent-${env_name}"
+  local cors_origins="${frontend_origin},http://localhost:5173,http://127.0.0.1:5173"
+  local env_vars="^|^EZER_API_BASE_URL=${api_url}|LLM_MODEL=${LLM_MODEL}|AGENT_ENABLE_WRITE_TOOLS=true|CORS_ALLOW_ORIGINS=${cors_origins}"
 
   if [ "${USE_GPU}" = "true" ]; then
     echo "==> Deploying ${service} on Cloud Run L4 GPU in ${REGION} -> ${api_url}"
@@ -47,7 +50,7 @@ deploy_env() {
       --no-cpu-throttling \
       --timeout=300 \
       --allow-unauthenticated \
-      --set-env-vars="EZER_API_BASE_URL=${api_url},LLM_MODEL=${LLM_MODEL},AGENT_ENABLE_WRITE_TOOLS=false"
+      --set-env-vars="${env_vars}"
   else
     echo "==> Deploying ${service} on Cloud Run CPU in ${REGION} -> ${api_url}"
     gcloud run deploy "${service}" \
@@ -61,9 +64,9 @@ deploy_env() {
       --concurrency=4 \
       --timeout=300 \
       --allow-unauthenticated \
-      --set-env-vars="EZER_API_BASE_URL=${api_url},LLM_MODEL=${LLM_MODEL},AGENT_ENABLE_WRITE_TOOLS=false"
+      --set-env-vars="${env_vars}"
   fi
 }
 
-deploy_env dev "https://ezer-api-dev-334750274257.northamerica-northeast1.run.app"
-deploy_env demo "https://ezer-api-demo-334750274257.northamerica-northeast1.run.app"
+deploy_env dev "https://ezer-api-dev-334750274257.northamerica-northeast1.run.app" "https://dev.app.ezerplatform.com"
+deploy_env demo "https://ezer-api-demo-334750274257.northamerica-northeast1.run.app" "https://demo.app.ezerplatform.com"

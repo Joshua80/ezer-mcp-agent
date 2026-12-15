@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     agent_api_port: int = 8002
     agent_max_steps: int = 6
     agent_enable_write_tools: bool = False
+    cors_allow_origins: str = (
+        "https://dev.app.ezerplatform.com,"
+        "https://demo.app.ezerplatform.com,"
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173"
+    )
 
     # Audit & confirmation
     audit_log_path: str = "./data/audit.jsonl"
