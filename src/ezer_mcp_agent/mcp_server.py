@@ -156,7 +156,7 @@ def create_mcp_server(
         return {k: v for k, v in summary.items() if v is not None}
 
     @mcp.tool()
-    async def list_my_jobs(limit: int = 15) -> Any:
+    async def list_my_jobs(limit: int = 8) -> Any:
         """List jobs owned by the currently authenticated Ezer recruiter (compact summary)."""
         raw = await _call_read("list_my_jobs", "/api/jobs/my-jobs")
         if isinstance(raw, list):
@@ -169,7 +169,7 @@ def create_mcp_server(
         return raw
 
     @mcp.tool()
-    async def list_active_jobs(limit: int = 15) -> Any:
+    async def list_active_jobs(limit: int = 8) -> Any:
         """List active jobs visible to the authenticated user (compact summary)."""
         raw = await _call_read("list_active_jobs", "/api/jobs/active")
         if isinstance(raw, list):
