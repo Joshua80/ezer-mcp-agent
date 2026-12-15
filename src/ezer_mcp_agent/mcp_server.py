@@ -135,15 +135,51 @@ def create_mcp_server(
         """Return the authenticated user's company metadata in Ezer."""
         return await _call_read("get_my_company", "/api/company/my-company")
 
-    @mcp.tool()
-    async def list_my_jobs() -> Any:
-        """List jobs owned by the currently authenticated Ezer recruiter."""
-        return await _call_read("list_my_jobs", "/api/jobs/my-jobs")
+    def _compact_job(item: Any) -> dict[str, Any]:
+        if not isinstance(item, dict):
+            return {"value": item}
+        job = item.get("job") if isinstance(item.get("job"), dict) else item
+        summary: dict[str, Any] = {
+            "id": job.get("id"),
+            "title": job.get("title"),
+            "status": job.get("status"),
+            "location": job.get("location"),
+            "work_arrangement": job.get("work_arrangement"),
+            "employment_type": job.get("employment_type"),
+            "department": job.get("department"),
+            "salary_range": job.get("salary_range"),
+        }
+        if "match_score" in item:
+            summary["match_score"] = item.get("match_score")
+        if "is_recommended" in item:
+            summary["is_recommended"] = item.get("is_recommended")
+        return {k: v for k, v in summary.items() if v is not None}
 
     @mcp.tool()
-    async def list_active_jobs() -> Any:
-        """List all active jobs visible to the authenticated user's tenant."""
-        return await _call_read("list_active_jobs", "/api/jobs/active")
+    async def list_my_jobs(limit: int = 15) -> Any:
+        """List jobs owned by the currently authenticated Ezer recruiter (compact summary)."""
+        raw = await _call_read("list_my_jobs", "/api/jobs/my-jobs")
+        if isinstance(raw, list):
+            capped = max(1, min(limit, 50))
+            return {
+                "total_count": len(raw),
+                "returned_count": min(len(raw), capped),
+                "jobs": [_compact_job(item) for item in raw[:capped]],
+            }
+        return raw
+
+    @mcp.tool()
+    async def list_active_jobs(limit: int = 15) -> Any:
+        """List active jobs visible to the authenticated user (compact summary)."""
+        raw = await _call_read("list_active_jobs", "/api/jobs/active")
+        if isinstance(raw, list):
+            capped = max(1, min(limit, 50))
+            return {
+                "total_count": len(raw),
+                "returned_count": min(len(raw), capped),
+                "jobs": [_compact_job(item) for item in raw[:capped]],
+            }
+        return raw
 
     @mcp.tool()
     async def get_job_applicants(job_id: str) -> Any:

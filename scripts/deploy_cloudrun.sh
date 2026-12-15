@@ -59,6 +59,7 @@ deploy_env() {
       --image="${IMAGE}" \
       --cpu=8 \
       --memory=16Gi \
+      --cpu-boost \
       --min-instances=0 \
       --max-instances=2 \
       --concurrency=4 \

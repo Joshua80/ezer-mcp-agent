@@ -7,7 +7,7 @@ export MCP_PORT="${MCP_PORT:-8001}"
 export MCP_SERVER_URL="${MCP_SERVER_URL:-http://127.0.0.1:${MCP_PORT}/mcp}"
 export LLM_BASE_URL="${LLM_BASE_URL:-http://127.0.0.1:11434/v1}"
 export LLM_API_KEY="${LLM_API_KEY:-ollama}"
-export LLM_MODEL="${LLM_MODEL:-qwen3:4b}"
+export LLM_MODEL="${LLM_MODEL:-qwen2.5:3b}"
 export AUDIT_LOG_PATH="${AUDIT_LOG_PATH:-/tmp/audit.jsonl}"
 
 # 1. Start local Ollama daemon on loopback only
@@ -20,6 +20,12 @@ for _ in $(seq 1 30); do
   fi
   sleep 0.5
 done
+
+# Preload model into RAM in the background so the first chat turn is warm
+curl -sf "http://127.0.0.1:11434/api/generate" \
+  -H "Content-Type: application/json" \
+  -d "{\"model\":\"${LLM_MODEL}\",\"prompt\":\"\",\"keep_alive\":\"15m\"}" \
+  >/dev/null 2>&1 &
 
 # 2. Start Ezer FastMCP server on loopback only
 python -m ezer_mcp_agent.mcp_server >/tmp/mcp.log 2>&1 &
