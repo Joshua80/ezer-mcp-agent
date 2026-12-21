@@ -33,6 +33,8 @@ READ_ONLY_TOOLS = frozenset(
         "get_application_decisions",
         "get_resume_parse_status",
         "list_agent_tasks",
+        "find_silver_medalists",
+        "find_internal_mobility_matches",
         "search_audit_logs",
         "get_compliance_policy",
     }
@@ -44,6 +46,10 @@ WRITE_TOOLS = frozenset(
         "propose_reject_application",
         "propose_job_status_change",
         "propose_recruiter_invite",
+        "propose_approve_agent_task",
+        "propose_dismiss_agent_task",
+        "propose_hiring_manager_brief",
+        "propose_micro_audition",
         "confirm_pending_action",
     }
 )
@@ -220,6 +226,40 @@ def create_mcp_server(
         )
 
     @mcp.tool()
+    async def find_silver_medalists(
+        job_id: str,
+        min_score: int = 60,
+        limit: int = 10,
+    ) -> Any:
+        """Find strong past applicants (Silver Medalists) from the tenant ATS who match an open job."""
+        return await _call_read(
+            "find_silver_medalists",
+            "/api/integrations/silver-medalists",
+            params={
+                "job_id": job_id,
+                "min_score": max(0, min(min_score, 100)),
+                "limit": max(1, min(limit, 25)),
+            },
+        )
+
+    @mcp.tool()
+    async def find_internal_mobility_matches(
+        job_id: str,
+        min_score: int = 55,
+        limit: int = 10,
+    ) -> Any:
+        """Find de-identified internal employees who match an open job."""
+        return await _call_read(
+            "find_internal_mobility_matches",
+            "/api/integrations/internal-mobility/matches",
+            params={
+                "job_id": job_id,
+                "min_score": max(0, min(min_score, 100)),
+                "limit": max(1, min(limit, 25)),
+            },
+        )
+
+    @mcp.tool()
     async def search_audit_logs(
         page: int = 1,
         page_size: int = 25,
@@ -389,6 +429,130 @@ def create_mcp_server(
         audit.record(
             jwt_token=token,
             tool="propose_recruiter_invite",
+            action_type="write_proposed",
+            status="pending_confirmation",
+            args=payload,
+            summary=action.confirmation_id,
+        )
+        return {
+            "status": "PENDING_CONFIRMATION",
+            "confirmation_id": action.confirmation_id,
+            "preview": action.preview,
+            "expires_in_seconds": cfg.write_confirm_ttl_seconds,
+        }
+
+    @mcp.tool()
+    async def propose_approve_agent_task(
+        task_id: str,
+        selected_tier: Literal["conservative", "target", "competitive"] | None = None,
+    ) -> dict[str, Any]:
+        """Stage approving a pending Ezer agent proposal (does NOT execute until confirmed)."""
+        token = _extract_bearer_token()
+        _require_writes_enabled(token, "propose_approve_agent_task")
+
+        payload: dict[str, Any] | None = (
+            {"selected_tier": selected_tier} if selected_tier else None
+        )
+        action = store.create(
+            actor_sub=_actor_sub(token),
+            tool_name="propose_approve_agent_task",
+            method="POST",
+            path=f"/api/integrations/agent-tasks/{task_id}/approve",
+            payload=payload,
+            preview=f"Approve pending agent proposal {task_id}",
+        )
+        audit.record(
+            jwt_token=token,
+            tool="propose_approve_agent_task",
+            action_type="write_proposed",
+            status="pending_confirmation",
+            args={"task_id": task_id, **(payload or {})},
+            summary=action.confirmation_id,
+        )
+        return {
+            "status": "PENDING_CONFIRMATION",
+            "confirmation_id": action.confirmation_id,
+            "preview": action.preview,
+            "expires_in_seconds": cfg.write_confirm_ttl_seconds,
+        }
+
+    @mcp.tool()
+    async def propose_dismiss_agent_task(task_id: str) -> dict[str, Any]:
+        """Stage dismissing a pending Ezer agent proposal (does NOT execute until confirmed)."""
+        token = _extract_bearer_token()
+        _require_writes_enabled(token, "propose_dismiss_agent_task")
+
+        action = store.create(
+            actor_sub=_actor_sub(token),
+            tool_name="propose_dismiss_agent_task",
+            method="POST",
+            path=f"/api/integrations/agent-tasks/{task_id}/dismiss",
+            payload=None,
+            preview=f"Dismiss pending agent proposal {task_id}",
+        )
+        audit.record(
+            jwt_token=token,
+            tool="propose_dismiss_agent_task",
+            action_type="write_proposed",
+            status="pending_confirmation",
+            args={"task_id": task_id},
+            summary=action.confirmation_id,
+        )
+        return {
+            "status": "PENDING_CONFIRMATION",
+            "confirmation_id": action.confirmation_id,
+            "preview": action.preview,
+            "expires_in_seconds": cfg.write_confirm_ttl_seconds,
+        }
+
+    @mcp.tool()
+    async def propose_hiring_manager_brief(job_id: str) -> dict[str, Any]:
+        """Stage generating a hiring-manager brief proposal for an open job (does NOT execute until confirmed)."""
+        token = _extract_bearer_token()
+        _require_writes_enabled(token, "propose_hiring_manager_brief")
+
+        payload = {"job_id": job_id}
+        action = store.create(
+            actor_sub=_actor_sub(token),
+            tool_name="propose_hiring_manager_brief",
+            method="POST",
+            path="/api/integrations/agents/hiring_manager_brief",
+            payload=payload,
+            preview=f"Prepare hiring-manager brief for job {job_id}",
+        )
+        audit.record(
+            jwt_token=token,
+            tool="propose_hiring_manager_brief",
+            action_type="write_proposed",
+            status="pending_confirmation",
+            args=payload,
+            summary=action.confirmation_id,
+        )
+        return {
+            "status": "PENDING_CONFIRMATION",
+            "confirmation_id": action.confirmation_id,
+            "preview": action.preview,
+            "expires_in_seconds": cfg.write_confirm_ttl_seconds,
+        }
+
+    @mcp.tool()
+    async def propose_micro_audition(assessment_id: str) -> dict[str, Any]:
+        """Stage proposing a micro-audition invite for a scored ATS assessment (does NOT execute until confirmed)."""
+        token = _extract_bearer_token()
+        _require_writes_enabled(token, "propose_micro_audition")
+
+        payload = {"assessment_id": assessment_id}
+        action = store.create(
+            actor_sub=_actor_sub(token),
+            tool_name="propose_micro_audition",
+            method="POST",
+            path="/api/integrations/agents/audition",
+            payload=payload,
+            preview=f"Propose micro-audition invite for assessment {assessment_id}",
+        )
+        audit.record(
+            jwt_token=token,
+            tool="propose_micro_audition",
             action_type="write_proposed",
             status="pending_confirmation",
             args=payload,
