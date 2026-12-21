@@ -195,3 +195,74 @@ async def test_two_phase_write_confirmation_and_actor_binding(
 
     entries = [json.loads(line) for line in audit_file.read_text().splitlines()]
     assert [e["action_type"] for e in entries] == ["write_proposed", "write_executed"]
+
+
+@pytest.mark.asyncio
+async def test_recruiter_agent_tab_read_and_write_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    jwt = _fake_jwt("recruiter-1", company_id="tenant-ezer")
+    fake_client = FakeEzerClient()
+    audit_file = tmp_path / "audit.jsonl"
+    mcp = create_mcp_server(
+        Settings(
+            agent_enable_write_tools=True,
+            audit_log_path=str(audit_file),
+        ),
+        ezer_client=fake_client,
+        audit_logger=AuditLogger(audit_file),
+        pending_store=PendingActionStore(ttl_seconds=60),
+    )
+    monkeypatch.setattr(
+        "ezer_mcp_agent.mcp_server.get_http_headers",
+        lambda **_kw: {"authorization": f"Bearer {jwt}"},
+    )
+
+    async with Client(mcp) as client:
+        # Read-only discovery tools
+        await client.call_tool("find_silver_medalists", {"job_id": "job-1"})
+        await client.call_tool("find_internal_mobility_matches", {"job_id": "job-1"})
+
+        # Confirmation-gated Agents tab write tools
+        approve_prop = await client.call_tool(
+            "propose_approve_agent_task", {"task_id": "task-1"}
+        )
+        await client.call_tool(
+            "confirm_pending_action",
+            {"confirmation_id": approve_prop.data["confirmation_id"]},
+        )
+
+        dismiss_prop = await client.call_tool(
+            "propose_dismiss_agent_task", {"task_id": "task-2"}
+        )
+        await client.call_tool(
+            "confirm_pending_action",
+            {"confirmation_id": dismiss_prop.data["confirmation_id"]},
+        )
+
+        brief_prop = await client.call_tool(
+            "propose_hiring_manager_brief", {"job_id": "job-1"}
+        )
+        await client.call_tool(
+            "confirm_pending_action",
+            {"confirmation_id": brief_prop.data["confirmation_id"]},
+        )
+
+        audition_prop = await client.call_tool(
+            "propose_micro_audition", {"assessment_id": "assess-1"}
+        )
+        await client.call_tool(
+            "confirm_pending_action",
+            {"confirmation_id": audition_prop.data["confirmation_id"]},
+        )
+
+    paths = [(c["method"], c["path"]) for c in fake_client.calls]
+    assert paths == [
+        ("GET", "/api/integrations/silver-medalists"),
+        ("GET", "/api/integrations/internal-mobility/matches"),
+        ("POST", "/api/integrations/agent-tasks/task-1/approve"),
+        ("POST", "/api/integrations/agent-tasks/task-2/dismiss"),
+        ("POST", "/api/integrations/agents/hiring_manager_brief"),
+        ("POST", "/api/integrations/agents/audition"),
+    ]
+

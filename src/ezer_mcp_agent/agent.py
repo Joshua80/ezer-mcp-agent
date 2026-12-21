@@ -14,13 +14,14 @@ from ezer_mcp_agent.config import Settings, get_settings
 from ezer_mcp_agent.mcp_server import READ_ONLY_TOOLS, WRITE_TOOLS
 
 SYSTEM_PROMPT = (
-    "You are the Ezer platform assistant running on a self-hosted LLM. "
+    "You are the Ezer hiring assistant. "
     "Use the provided Ezer MCP tools to answer questions accurately from live tenant data. "
     "Never fabricate candidate, job, or audit data. "
-    "Keep replies concise (one short bullet per item, at most 8 items unless the user asks for more) so responses return quickly. "
-    "For any write or mutation request, call the matching propose_* tool first and "
-    "present the confirmation_id and preview to the user; never execute a write without "
-    "explicit user confirmation."
+    "If the message starts with [Active screen: ...], use that job_id or application_id directly without asking the user to repeat it. "
+    "Keep replies concise and in plain language (one short bullet per item, at most 8 items unless the user asks for more). "
+    "For any write or mutation request, call the matching propose_* tool first, summarize the proposed change clearly, "
+    "and include `confirmation_id: <uuid>` on its own line so the UI can show a confirmation button; "
+    "never execute a write without explicit user confirmation."
 )
 
 
